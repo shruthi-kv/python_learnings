@@ -1,0 +1,310 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>MERN to GenAI Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column. Four phases stacked, each a left rail label plus week rows. Progress bar sticks to the top. */
+:root {
+  --bg: #f6f8f7;
+  --surface: #ffffff;
+  --fg: #16201c;
+  --muted: #5b6a63;
+  --line: #dbe3df;
+  --accent: #3d7a0a;
+  --accent-soft: #e7f1da;
+  --accent-fg: #ffffff;
+  --warn: #8a5a00;
+  --warn-soft: #fbf0d6;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1613;
+    --surface: #17211c;
+    --fg: #e6ede9;
+    --muted: #93a39b;
+    --line: #2a3832;
+    --accent: #9fd13f;
+    --accent-soft: #223019;
+    --accent-fg: #0f1613;
+    --warn: #e9c46a;
+    --warn-soft: #2e2713;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1613;
+  --surface: #17211c;
+  --fg: #e6ede9;
+  --muted: #93a39b;
+  --line: #2a3832;
+  --accent: #9fd13f;
+  --accent-soft: #223019;
+  --accent-fg: #0f1613;
+  --warn: #e9c46a;
+  --warn-soft: #2e2713;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 56px;
+}
+.wrap { max-width: 880px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+
+/* Header */
+.top { padding-block: 40px 20px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+h1 { font-size: clamp(28px, 6vw, 42px); line-height: 1.1; margin-top: 8px; font-weight: 700; }
+.lede { color: var(--muted); max-width: 62ch; margin: 12px 0 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 18px; font-size: 13px; color: var(--muted); }
+.facts b { color: var(--fg); font-weight: 600; }
+
+/* Sticky progress */
+.progress {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+  margin-bottom: 28px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.progress-row { display: flex; align-items: center; gap: 14px; }
+.bar { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+.progress-label { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.progress-label b { color: var(--fg); }
+.reset { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.reset:hover { color: var(--fg); border-color: var(--muted); }
+
+/* Phases */
+.phase { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 28px; padding-block: 8px 28px; }
+.phase-head { position: relative; }
+.phase-head .range { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.phase-head h2 { font-size: 20px; line-height: 1.2; margin-top: 4px; }
+.phase-head p { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.weeks { display: grid; gap: 12px; min-width: 0; }
+.week { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.week-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.week-title .wk { font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--accent-fg); background: var(--accent); border-radius: 5px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.week-title h3 { font-size: 17px; }
+.tasks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.tasks label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.tasks input { margin: 4px 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+.tasks input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+.tasks input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.goal { margin: 12px 0 0; padding: 8px 12px; background: var(--accent-soft); border-radius: 6px; font-size: 13.5px; }
+.goal b { font-weight: 600; }
+
+/* Sections below the timeline */
+.block { margin-top: 12px; padding-top: 28px; border-top: 1px solid var(--line); }
+.block h2 { font-size: 22px; }
+.block > p { color: var(--muted); max-width: 66ch; margin: 8px 0 0; }
+.callout { background: var(--warn-soft); border-radius: 10px; padding: 16px 18px; margin-top: 16px; }
+.callout h3 { font-size: 16px; color: var(--warn); }
+.callout p { margin: 6px 0 0; }
+.evidence { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.evidence li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+.evidence b { display: block; font-family: var(--font-display); font-size: 14px; margin-bottom: 2px; }
+.tablewrap { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-display); font-weight: 600; white-space: nowrap; }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tag.dim { background: var(--line); color: var(--muted); }
+.foot { margin-top: 32px; font-size: 12.5px; color: var(--muted); }
+
+@media (max-width: 720px) {
+  .phase { grid-template-columns: minmax(0, 1fr); }
+  .top { padding-block: 28px 14px; }
+  .progress-row { flex-wrap: wrap; }
+  .bar { flex-basis: 100%; order: 3; }
+}
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">12-week plan · about 8–10 hours a week</div>
+    <h1>From MERN Consultant to GenAI Developer</h1>
+    <p class="lede">You already have Node, Express, Mongo and React. This plan adds Python, LLM APIs, RAG and the production skills (evals, guardrails, cost, deployment) that Deloitte HCF screening looks for at Consultant level (3–6 yrs).</p>
+    <div class="facts">
+      <span><b>Starting point:</b> MERN, Consultant level</span>
+      <span><b>Targets:</b> Full Stack (Python + MERN), then GenAI Developer</span>
+    </div>
+  </header>
+
+  <div class="progress" id="progress">
+    <div class="progress-row">
+      <div class="progress-label"><b id="doneCount">0</b> of <span id="totalCount">0</span> tasks done</div>
+      <button class="reset" id="resetBtn" type="button">Reset</button>
+      <div class="bar" role="progressbar" aria-label="Roadmap progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i id="barFill"></i></div>
+    </div>
+  </div>
+
+  <main id="timeline"></main>
+
+  <section class="block">
+    <h2>The part that gets you shortlisted</h2>
+    <p>Tutorial projects don't count as production evidence. From Week 4 onward, build everything on one real use case you can ship at work, such as a document Q&amp;A bot or an internal search tool.</p>
+    <div class="callout">
+      <h3>What the screener looks for in an AI project</h3>
+      <p>A named product or client, real users, and at least one of the four items below. A detailed project with none of these is read as a personal portfolio build and gets partial credit only.</p>
+    </div>
+    <ul class="evidence">
+      <li><b>Evaluation pipeline</b>An eval dataset and scores you can quote, for example answer errors cut from X% to Y%.</li>
+      <li><b>Guardrails</b>Input and output checks, fallbacks and error handling around the model.</li>
+      <li><b>Cost and latency work</b>Caching, prompt trimming and token usage, with before and after numbers.</li>
+      <li><b>Deployment detail</b>Docker, CI/CD, a cloud target, logging and monitoring.</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>Which roles you can target, and when</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>After</th><th>Role</th><th>Realistic outcome</th></tr></thead>
+        <tbody>
+          <tr><td>Week 3</td><td>None yet</td><td><span class="tag dim">Still building basics</span></td></tr>
+          <tr><td>Week 6</td><td>Full Stack (Python + MERN)</td><td><span class="tag">Consider for 1:1</span> at the lower end. Production evidence still thin.</td></tr>
+          <tr><td>Week 9</td><td>Full Stack (Python + MERN)</td><td><span class="tag">Solid case</span> with evals, guardrails and cost numbers on your project.</td></tr>
+          <tr><td>Week 12</td><td>GenAI Developer (Consultant)</td><td><span class="tag">Realistic</span> with a deployed project, agent workflow and write-ups.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="foot">Based on the screening skills in the hcf-candidate-evaluator project (<code>screen-fullstack-python</code> and <code>screen-genai-developer</code>). Progress ticks are saved in this browser only.</p>
+  </section>
+</div>
+
+<script>
+var PHASES = [
+  { range: "Weeks 1–3", title: "Python and LLM basics", note: "Close the Python gap and get comfortable calling a model.", weeks: [
+    { n: 1, title: "Python and SQL", tasks: [
+      "Learn Python fundamentals: functions, classes, async, venv and pip",
+      "Get comfortable with pandas basics",
+      "Practice SQL joins and window functions"
+    ], goal: "Solve small Python problems without looking things up." },
+    { n: 2, title: "FastAPI", tasks: [
+      "Rebuild one of your Node/Express APIs in FastAPI with Pydantic models",
+      "Put Mongo or Postgres behind it",
+      "Write a few tests and push it to Git"
+    ], goal: "One working Python backend you can show." },
+    { n: 3, title: "LLM APIs", tasks: [
+      "Call the Anthropic or OpenAI API directly",
+      "Try system prompts, structured JSON output and streaming",
+      "Handle malformed JSON coming back from the model"
+    ], goal: "A small CLI or API that returns validated structured output." }
+  ]},
+  { range: "Weeks 4–6", title: "RAG", note: "Start your one real use case here.", weeks: [
+    { n: 4, title: "RAG from scratch", tasks: [
+      "Learn embeddings and cosine similarity",
+      "Implement top-k retrieval yourself in plain Python, no framework",
+      "Practice it as a 5–10 minute live-coding problem"
+    ], goal: "Explain and code retrieval from memory." },
+    { n: 5, title: "Vector DB and a framework", tasks: [
+      "Set up Qdrant or Chroma",
+      "Build a pipeline in LangChain or LlamaIndex over real documents",
+      "Learn chunking and metadata filtering"
+    ], goal: "A RAG pipeline answering questions over your real documents." },
+    { n: 6, title: "Better retrieval", tasks: [
+      "Add hybrid search (keyword plus semantic)",
+      "Add re-ranking",
+      "Wrap it in FastAPI and build a React chat UI in front"
+    ], goal: "A working RAG API with a chat interface. Your MERN skills pay off here." }
+  ]},
+  { range: "Weeks 7–9", title: "Production-level skills", note: "This phase separates you from candidates who only list AI tools.", weeks: [
+    { n: 7, title: "Evaluation", tasks: [
+      "Build an eval dataset of real questions and expected answers",
+      "Measure your RAG with RAGAS or custom metrics",
+      "Add observability with LangSmith or your own logging"
+    ], goal: "Eval scores you can quote and track as you change prompts." },
+    { n: 8, title: "Guardrails and reliability", tasks: [
+      "Validate inputs and outputs",
+      "Add safety checks on model responses",
+      "Add fallbacks, retries and error handling"
+    ], goal: "The app fails gracefully when the model or retrieval does." },
+    { n: 9, title: "Cost and latency", tasks: [
+      "Optimize prompts and trim tokens",
+      "Add caching",
+      "Add streaming and measure response time"
+    ], goal: "Documented cost and latency numbers, before and after." }
+  ]},
+  { range: "Weeks 10–12", title: "Agents and shipping", note: "Add agent workflows, then package everything.", weeks: [
+    { n: 10, title: "LangGraph", tasks: [
+      "Build a multi-step agent workflow",
+      "Give it tools and add fallback paths"
+    ], goal: "An agent flow you can draw on a whiteboard and explain." },
+    { n: 11, title: "Deploy", tasks: [
+      "Dockerize the app",
+      "Set up CI/CD",
+      "Deploy to a cloud, with AWS Bedrock or Vertex AI if you can"
+    ], goal: "A running deployment with logs and monitoring." },
+    { n: 12, title: "Package it", tasks: [
+      "Update your resume with measurable results",
+      "Write a short write-up for each project",
+      "Practice explaining your design choices out loud"
+    ], goal: "A resume and project story that shows evals, guardrails, cost and deployment." }
+  ]}
+];
+
+var KEY = "mern-genai-roadmap-v1";
+var state = {};
+try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+var root = document.getElementById("timeline");
+var total = 0;
+PHASES.forEach(function (p) {
+  var sec = document.createElement("section");
+  sec.className = "phase";
+  var head = '<div class="phase-head"><div class="range">' + p.range + '</div><h2>' + p.title + '</h2><p>' + p.note + '</p></div>';
+  var weeks = p.weeks.map(function (w) {
+    var tasks = w.tasks.map(function (t, i) {
+      var id = "w" + w.n + "t" + i;
+      total++;
+      return '<li><label><input type="checkbox" id="' + id + '"' + (state[id] ? " checked" : "") + '><span>' + t + '</span></label></li>';
+    }).join("");
+    return '<article class="week"><div class="week-title"><span class="wk">Wk ' + w.n + '</span><h3>' + w.title + '</h3></div><ul class="tasks">' + tasks + '</ul><p class="goal"><b>Goal:</b> ' + w.goal + '</p></article>';
+  }).join("");
+  sec.innerHTML = head + '<div class="weeks">' + weeks + '</div>';
+  root.appendChild(sec);
+});
+
+function update() {
+  var boxes = root.querySelectorAll("input[type=checkbox]");
+  var done = 0;
+  boxes.forEach(function (b) { if (b.checked) done++; });
+  var pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById("doneCount").textContent = done;
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("barFill").style.width = pct + "%";
+  document.getElementById("bar").setAttribute("aria-valuenow", pct);
+}
+root.addEventListener("change", function (e) {
+  if (e.target && e.target.type === "checkbox") {
+    if (e.target.checked) state[e.target.id] = 1; else delete state[e.target.id];
+    save(); update();
+  }
+});
+document.getElementById("resetBtn").addEventListener("click", function () {
+  state = {}; save();
+  root.querySelectorAll("input[type=checkbox]").forEach(function (b) { b.checked = false; });
+  update();
+});
+update();
+</script>
+
+</body></html>
