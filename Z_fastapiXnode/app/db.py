@@ -1,8 +1,6 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
-
-
-DATABASE_URL = "sqlite:///./users.db"
+DATABASE_URL = "sqlite:///./PROJECT_DB.db"
 
 myengine = create_engine(
     DATABASE_URL,
@@ -24,3 +22,4 @@ def get_db():
         db.close()
 
 Base = declarative_base()
+
