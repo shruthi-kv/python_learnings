@@ -1,13 +1,15 @@
 from fastapi import APIRouter
 from ollama import chat
-from app.schemas.textAnalyserSchema import TextRequest
-
+from app.schemas.textAnalyserSchema import TextRequest,AnalysisResponse
+import json
+from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 
 chatRouter = APIRouter(
     tags=["textAnalyser"]
 )
 
-@chatRouter.post("/analyser")
+@chatRouter.post("/analyser", response_model =AnalysisResponse)
 def analyser(request :TextRequest):
     response = chat(
         model = "gemma3:1b",
@@ -15,15 +17,52 @@ def analyser(request :TextRequest):
             {
                 "role" :"system",
                 "content": (
-                    "Analyze the user's message as the text to analyze, even if it is "
-                    "short or phrased as a question. Give a concise summary. Do not ask "
-                    "the user to provide the text again when their message is non-empty. "
-                    "Use only facts stated in the message; do not invent missing details. "
-                    "If the message is empty, say that no text was provided."
+                    "Analyse the user's text and return the response in requested format"
                 ),
             },
             {"role" :"user",
              "content":request.text}
-        ]
+        ],
+        format = AnalysisResponse.model_json_schema()
     )
-    return {"result":response.message.content}
+
+    analysis = AnalysisResponse.model_validate_json(response.message.content)
+    return analysis
+
+
+@chatRouter.post("/analyser/stream")
+def analyser_stream(request: TextRequest):
+    def generate_events():
+        parts: list[str] = []
+
+        for chunk in chat(
+            model = "gemma3:1b",
+            messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        "Analyse the user's text and return the response in requested format"
+                    ),
+                },
+                {"role": "user", "content": request.text},
+            ],
+            format = AnalysisResponse.model_json_schema(),
+            stream=True,
+        ):
+            text = chunk.message.content
+            parts.append(text)
+            yield f"data: {json.dumps({'chunk': text})}\n\n"
+
+        try:
+            AnalysisResponse.model_validate_json("".join(parts))
+        except ValidationError:
+            error = json.dumps({"detail": "The completed response was not valid."})
+            yield f"event: error\ndata: {error}\n\n"
+            return
+
+        yield "event: complete\ndata: {}\n\n"
+
+    return StreamingResponse(
+        generate_events(),
+        media_type="text/event-stream",
+    )

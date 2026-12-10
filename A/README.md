@@ -194,49 +194,265 @@ Check that the result does not invent a number of years of experience. The exact
 
 ## Topic 3: Structured JSON and Pydantic
 
-Extend `app/schemas/textAnalyserSchema.py` with the response model:
+In Topics 1 and 2, Ollama returned plain text. Now you will describe the exact shape of the answer and ask Pydantic to check it.
 
-- Keep `TextRequest` for the incoming text; reject empty or whitespace-only input.
-- Add an `AnalysisResponse` model containing:
-  - `summary: str`
-  - `skills: list[str]`
-  - `experience_years: int | None`
-  - `career_goal: str | None`
-  - `sentiment`: restricted to `"positive"`, `"neutral"`, or `"negative"`
+### 1. Define the request and response models
 
-Use `None` for information that is not present in the input. Pass this Pydantic model's JSON schema to Ollama as the `format` argument, then validate the returned JSON with Pydantic. Return the parsed model rather than unvalidated free-form text.
+Open `app/schemas/textAnalyserSchema.py` and replace its contents with:
 
-**Understand:** The schema defines the response shape, and Pydantic checks that the returned values have the expected types and constraints.
+```python
+from typing import Literal
 
-**Validate:** Test text containing all fields and text with missing facts. Confirm the result matches the schema and missing values are `null`. Do not continue until both pass.
+from pydantic import BaseModel, field_validator
+
+
+class TextRequest(BaseModel):
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def text_must_not_be_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Text must not be empty")
+        return value
+
+
+class AnalysisResponse(BaseModel):
+    summary: str
+    skills: list[str]
+    experience_years: int | None = None
+    career_goal: str | None = None
+    sentiment: Literal["positive", "neutral", "negative"]
+```
+
+What each part means:
+
+- `TextRequest` checks the JSON sent to your endpoint. The validator rejects empty or whitespace-only text.
+- `AnalysisResponse` describes the JSON you want back from Ollama.
+- `list[str]` means a list of strings.
+- `int | None = None` means the value can be an integer or `null`. The default allows the field to be absent in Python; ask the model to include it as `null` when the source text doesn't say.
+- `Literal[...]` allows only the three listed sentiment values.
+
+### 2. Ask Ollama for that shape and validate its answer
+
+In `app/routers/textAnalyser.py`:
+
+1. Import `AnalysisResponse` alongside `TextRequest`.
+2. Add `response_model=AnalysisResponse` to the route decorator.
+3. Replace the existing `chat(...)` call and return with:
+
+```python
+response = chat(
+    model="gemma3:1b",
+    messages=[
+        {
+            "role": "system",
+            "content": (
+                "Analyze the user's text and return the requested fields. "
+                "Use only facts in the text. Use null for missing experience "
+                "or career-goal information. Set sentiment to positive, neutral, "
+                "or negative."
+            ),
+        },
+        {"role": "user", "content": request.text},
+    ],
+    format=AnalysisResponse.model_json_schema(),
+)
+
+analysis = AnalysisResponse.model_validate_json(response.message.content)
+return analysis
+```
+
+`model_json_schema()` gives Ollama the expected field names and types. `model_validate_json(...)` parses the model's JSON answer and checks it against `AnalysisResponse`. Returning the Pydantic model lets FastAPI send it as a JSON object; the old `{"result": "..."}` response is no longer used.
+
+### 3. Run and validate Topic 3
+
+Restart the server if needed, open `/docs`, and try a request with several details:
+
+```json
+{
+  "text": "I have worked as a Python developer for 5 years. I want to learn AI, and I feel excited about it."
+}
+```
+
+Then try a request where some facts are missing:
+
+```json
+{
+  "text": "I use Python."
+}
+```
+
+The response should have all five fields. For the second request, `experience_years` and `career_goal` should be `null`, not invented. The summary wording and sentiment may vary. Also try an empty string; FastAPI should reject it before calling Ollama. Do not continue until these checks pass.
 
 ## Topic 4: Streaming
 
-After the regular endpoint returns correctly structured and validated responses, add a separate endpoint, such as `POST /analyser/stream`.
+Only start this topic after the regular `/analyser` endpoint returns valid structured JSON. You will add a second endpoint so the regular endpoint continues to work.
 
-1. Use Ollama's streaming chat API and send generated text chunks as they arrive.
-2. Use FastAPI `StreamingResponse`; Server-Sent Events are one option for browser clients.
-3. Treat chunks as partial text: an individual chunk is not necessarily valid JSON.
-4. Assemble the complete result and validate it with the Pydantic response model before treating it as a successful analysis.
+### 1. Add the imports
 
-**Understand:** Streaming delivers pieces of the response over time; an incomplete piece is not a complete JSON document.
+At the top of `app/routers/textAnalyser.py`, add:
 
-**Validate:** Confirm the client receives chunks as they arrive and the completed result passes Pydantic validation.
+```python
+import json
+
+from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
+```
+
+Keep the `AnalysisResponse` and `TextRequest` imports from Topic 3.
+
+### 2. Add a streaming endpoint
+
+Add this code below your regular `/analyser` route:
+
+```python
+@chatRouter.post("/analyser/stream")
+def analyser_stream(request: TextRequest):
+    def generate_events():
+        parts: list[str] = []
+
+        for chunk in chat(
+            model="gemma3:1b",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Analyze the user's text and return the requested fields. "
+                        "Use only facts in the text. Use null for missing experience "
+                        "or career-goal information. Set sentiment to positive, neutral, "
+                        "or negative."
+                    ),
+                },
+                {"role": "user", "content": request.text},
+            ],
+            format=AnalysisResponse.model_json_schema(),
+            stream=True,
+        ):
+            text = chunk.message.content
+            parts.append(text)
+            yield f"data: {json.dumps({'chunk': text})}\n\n"
+
+        try:
+            AnalysisResponse.model_validate_json("".join(parts))
+        except ValidationError:
+            error = json.dumps({"detail": "The completed response was not valid."})
+            yield f"event: error\ndata: {error}\n\n"
+            return
+
+        yield "event: complete\ndata: {}\n\n"
+
+    return StreamingResponse(
+        generate_events(),
+        media_type="text/event-stream",
+    )
+```
+
+The nested `generate_events()` function is a generator: each `yield` sends one event rather than waiting to build a single response. `stream=True` asks Ollama for chunks. The code also saves each chunk because only the joined, complete response can be checked against the Pydantic model. A `complete` event is sent only after validation; an `error` event means not to treat the streamed answer as successful.
+
+### 3. Try the stream
+
+Start or restart FastAPI, then run this in another terminal:
+
+```bash
+curl -N -X POST http://127.0.0.1:8000/analyser/stream \
+  -H "Content-Type: application/json" \
+  -d '{"text":"I use Python and want to learn AI."}'
+```
+
+You should see multiple `data` events and then an `event: complete`. Each chunk is only part of the JSON, so do not parse or display it as a finished analysis until the `complete` event arrives. If you see `event: error`, the final response did not pass validation.
 
 ## Topic 5: Malformed JSON and validation failures
 
-Add explicit handling for failures after the previous topics work. Ollama's structured output format helps constrain the response, but also check for:
+Structured output makes a valid answer more likely, but your API should still handle failures. In this topic, make the regular endpoint return a clear HTTP error instead of a success-shaped response when Ollama fails or its answer is invalid.
 
-- Ollama being unavailable or the selected model not being installed.
-- A refused response or a missing result.
-- JSON parsing or Pydantic validation errors if you parse raw JSON yourself.
-- A stream that ends before a complete result is received.
+### 1. Update the imports
 
-If parsing or validation fails, return a clear error rather than a success-shaped response. Log useful diagnostic information without logging secrets or unnecessary user text, and avoid retry loops.
+Keep your existing `APIRouter` import. Replace `from ollama import chat` with `from ollama import ResponseError, chat`, and add the other imports:
 
-**Understand:** Invalid JSON, valid JSON with the wrong shape, and API failures are different kinds of errors.
+```python
+from fastapi import HTTPException
+from httpx import RequestError
+from ollama import ResponseError, chat
+from pydantic import ValidationError
+```
 
-**Validate:** Test a bad JSON string and a JSON object with a missing or incorrectly typed field. Confirm neither is returned as a successful analysis.
+If you import `httpx` directly in your code, add `httpx` to `requirements.txt` as a direct dependency too.
+
+### 2. Handle errors in the regular endpoint
+
+Wrap the `chat(...)` call and validation in `try`/`except` blocks. Keep the existing request model and successful return, but use this pattern:
+
+```python
+try:
+    response = chat(
+        model="gemma3:1b",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "Analyze the user's text and return the requested fields. "
+                    "Use only facts in the text. Use null for missing experience "
+                    "or career-goal information. Set sentiment to positive, neutral, "
+                    "or negative."
+                ),
+            },
+            {"role": "user", "content": request.text},
+        ],
+        format=AnalysisResponse.model_json_schema(),
+    )
+
+    if not response.message.content.strip():
+        raise HTTPException(
+            status_code=502,
+            detail="Ollama returned an empty response.",
+        )
+
+    analysis = AnalysisResponse.model_validate_json(response.message.content)
+except RequestError as exc:
+    raise HTTPException(
+        status_code=503,
+        detail="Could not connect to Ollama.",
+    ) from exc
+except ResponseError as exc:
+    raise HTTPException(
+        status_code=502,
+        detail="Ollama could not generate an analysis.",
+    ) from exc
+except ValidationError as exc:
+    raise HTTPException(
+        status_code=502,
+        detail="Ollama returned an analysis that did not match the expected format.",
+    ) from exc
+
+return analysis
+```
+
+`RequestError` means the client could not complete its request, for example because Ollama is unavailable. `ResponseError` means Ollama returned an error response. `ValidationError` means the returned content was not valid JSON for your Pydantic model, or its fields had the wrong types or values. The `HTTPException` makes the failure visible to the API caller; `from exc` preserves the original error for server-side debugging. Do not log the user's full text.
+
+For the streaming route, the HTTP response has already started once chunks are sent, so it cannot change to an HTTP error status later. Catch failures inside its generator and send an SSE `error` event instead; never send the `complete` event for a failed or incomplete stream.
+
+### 3. Check that bad responses are rejected
+
+You can test Pydantic's JSON validation in a Python shell from the project directory:
+
+```python
+from pydantic import ValidationError
+from app.schemas.textAnalyserSchema import AnalysisResponse
+
+bad_outputs = [
+    '{"summary":',  # malformed JSON
+    '{"summary":"A short summary","skills":[],"experience_years":null,"career_goal":null}',
+]
+
+for output in bad_outputs:
+    try:
+        AnalysisResponse.model_validate_json(output)
+    except ValidationError:
+        print("Rejected invalid model output")
+```
+
+Both examples should be rejected: the first is incomplete JSON, and the second is missing the required `sentiment` field. In the API, each should result in an error response, never a successful analysis. Also try stopping Ollama and confirming the regular endpoint returns a clear `503` error. Start Ollama again before continuing to use the project.
 
 ## Suggested project layout
 
