@@ -129,11 +129,68 @@ The response should contain a plain-text `result`. The wording can vary; for thi
 
 ## Topic 2: System prompts
 
-Add a system prompt to the existing API call. Ask the model to analyze the supplied text concisely and not invent details that are absent.
+For this topic, add instructions for the model while keeping the same plain-text response from Topic 1. Do not add a Pydantic output schema or streaming yet.
 
-**Understand:** The system prompt gives the model instructions; the user's text is the input it analyzes.
+### 1. Add a system message
 
-**Validate:** Try text that omits years of experience. Confirm the model does not make up a number. Do not add a Pydantic output schema yet.
+In `app/routers/textAnalyser.py`, find the `messages` list inside the existing `chat(...)` call. Replace it with:
+
+```python
+messages=[
+    {
+        "role": "system",
+        "content": (
+            "Analyze the user's message as the text to analyze, even if it is "
+            "short or phrased as a question. Give a concise summary. Do not ask "
+            "the user to provide the text again when their message is non-empty. "
+            "Use only facts stated in the message; do not invent missing details. "
+            "If the message is empty, say that no text was provided."
+        ),
+    },
+    {"role": "user", "content": request.text},
+],
+```
+
+The call should now look like this:
+
+```python
+response = chat(
+    model="gemma3:1b",
+    messages=[
+        {
+            "role": "system",
+            "content": (
+                "Analyze the user's message as the text to analyze, even if it is "
+                "short or phrased as a question. Give a concise summary. Do not ask "
+                "the user to provide the text again when their message is non-empty. "
+                "Use only facts stated in the message; do not invent missing details. "
+                "If the message is empty, say that no text was provided."
+            ),
+        },
+        {"role": "user", "content": request.text},
+    ],
+)
+```
+
+Keep the existing `return` statement unchanged.
+
+### 2. Understand the messages
+
+- The `system` message tells the model how to respond.
+- The `user` message contains the text submitted to your endpoint.
+- The model still returns plain text under the `result` key. The prompt guides the model, but does not guarantee that it will always follow the instructions.
+
+### 3. Run and validate Topic 2
+
+With Ollama running and the FastAPI server started as in Topic 1, send this request to `POST /analyser` in `/docs`:
+
+```json
+{
+  "text": "I work with Python and want to move into AI."
+}
+```
+
+Check that the result does not invent a number of years of experience. The exact wording can vary. Do not add a response schema or change the response format yet.
 
 ## Topic 3: Structured JSON and Pydantic
 
