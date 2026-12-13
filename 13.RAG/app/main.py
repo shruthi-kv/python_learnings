@@ -1,4 +1,5 @@
 from app.embeddings import generate_embeddings
+from app.similarity import cosine_similarity
 
 sentences = [
     "eat",
@@ -13,3 +14,9 @@ for sent,emb in zip(sentences, embeddings):
     print("vector :",  emb)
     print("dimension :",len(emb))
     print("-" *40)
+
+
+    vector_a = [3,4]
+    vector_b = [4,3]
+
+    print("answer----",cosine_similarity(vector_a, vector_b))
