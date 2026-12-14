@@ -494,43 +494,116 @@ for document, score in results:
 
 ## 9. Day 4 -- Improve the retrieval implementation
 
-The initial implementation generates document embeddings every time a
-user searches. That is inefficient because the documents have not
-changed.
+In the Day 3 version, every search creates embeddings for all the
+documents again. That repeats work even when the documents have not
+changed. In Day 4, you will create the document embeddings once, save
+them in an in-memory index, and reuse them for searches.
 
-A better approach is:
+### Step 1 -- Create the index
 
-1.  Generate document embeddings once when loading the documents.
-2.  Keep each document and its embedding together.
-3.  For every new search, generate only the query embedding.
-4.  Compare the query embedding with the stored document embeddings.
-
-Conceptually:
+Open `app/retrieval.py`. Keep the imports at the top of the file, then
+add this function. It pairs each document's text with its embedding:
 
 ``` python
-document_embeddings = generate_embeddings(documents)
+def index_documents(documents):
+    if not documents:
+        return []
 
-# Reuse document_embeddings for future searches.
+    embeddings = generate_embeddings(documents)
 
-query_embedding = generate_embedding(user_query)
+    return [
+        {"text": text, "embedding": embedding}
+        for text, embedding in zip(documents, embeddings)
+    ]
 ```
 
-You can represent each stored item as a pair:
+For example, one index entry will look like this:
 
 ``` python
-{
-    "text": "FastAPI is a Python framework.",
-    "embedding": [...]
-}
+{"text": "FastAPI builds APIs.", "embedding": [...]}
 ```
+
+The `...` represents the vector returned by the embedding model; you do
+not need to create the vector yourself.
+
+### Step 2 -- Search the saved index
+
+Add this function below `index_documents`. It creates an embedding for
+the query, compares it with the saved document embeddings, then returns
+the highest-scoring results:
+
+``` python
+def search_index(query, index, k=3):
+    if k <= 0:
+        raise ValueError("K must be greater than zero")
+
+    if not index:
+        return []
+
+    query_embedding = generate_embedding(query)
+    results = []
+
+    for item in index:
+        score = cosine_similarity(
+            query_embedding,
+            item["embedding"]
+        )
+        results.append((item["text"], score))
+
+    results.sort(key=lambda result: result[1], reverse=True)
+    return results[:k]
+```
+
+The imports already used for Day 3 provide `generate_embedding`,
+`generate_embeddings`, and `cosine_similarity`. `k` controls how many
+results are returned; for example, `k=2` returns at most two.
+
+### Step 3 -- Try two searches
+
+Add this example at the bottom of the file, replacing the Day 3 demo
+while you try Day 4:
+
+``` python
+documents = [
+    "FastAPI is a Python framework for building APIs.",
+    "SQLAlchemy helps Python applications work with databases.",
+    "React is a JavaScript library for building user interfaces.",
+]
+
+# Build the index once, before searching.
+index = index_documents(documents)
+
+queries = [
+    "How do I build a web API in Python?",
+    "How can I connect my application to a database?",
+]
+
+for query in queries:
+    print(f"\nQuery: {query}")
+    for text, score in search_index(query, index, k=2):
+        print(f"{score:.4f}  {text}")
+```
+
+Run the file the same way you ran the Day 3 example. You should see two
+results for each query, ordered by score. The API question should rank
+the FastAPI document highly, and the database question should rank the
+SQLAlchemy document highly. Exact scores may differ.
+
+### Why this reuses work
+
+`index_documents()` calls `generate_embeddings()` once, before the
+search loop. Each call to `search_index()` calls `generate_embedding()`
+for the new query, but uses the saved document vectors. This means
+searching again does not regenerate the document embeddings.
 
 ### Practice tasks
 
--   [ ] Separate document ingestion from retrieval.
--   [ ] Generate document embeddings only once.
--   [ ] Reuse the stored vectors for multiple queries.
--   [ ] Keep the document text alongside its embedding.
--   [ ] Compare the improved version with your initial implementation.
+-   [ ] Try `k=1`, `k=2`, and `k=5`.
+-   [ ] Add another document and rebuild the index.
+-   [ ] Try an empty document list and `k=0`.
+-   [ ] Compare this version with Day 3: document embeddings should be
+    generated for every Day 3 search, but only once when building the
+    Day 4 index.
 
 For this exercise, storing the vectors in a Python list is sufficient. A
 vector database is not required.

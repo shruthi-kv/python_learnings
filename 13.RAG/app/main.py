@@ -18,5 +18,7 @@ for sent,emb in zip(sentences, embeddings):
 
     vector_a = [3,4]
     vector_b = [4,3]
+    vector_c = [1,2]
 
     print("answer----",cosine_similarity(vector_a, vector_b))
+    print("answer----",cosine_similarity(vector_a, vector_c))
