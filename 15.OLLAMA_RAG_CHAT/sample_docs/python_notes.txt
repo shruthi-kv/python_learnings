@@ -1,0 +1,7 @@
+Python functions are reusable blocks of code. Define a function with the def keyword. A function can accept parameters and return a result.
+
+Lists store ordered items and can be changed after they are created. Dictionaries store key-value pairs, such as a student's name and score.
+
+An embedding represents text as a list of numbers. Texts with related meaning tend to have embeddings that are close together. Cosine similarity compares the direction of two vectors.
+
+Retrieval-augmented generation, or RAG, retrieves useful text from documents and then gives that text to a language model as context. The model should answer from the retrieved context rather than inventing facts.
